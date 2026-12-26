@@ -1,0 +1,11 @@
+dist/
+.data/
+node_modules/
+.env*
+.wrangler/
+*.sqlite*
+native/windows/bin/
+native/windows/obj/
+native/windows/publish/
+native/windows/redist/
+native/windows/output/

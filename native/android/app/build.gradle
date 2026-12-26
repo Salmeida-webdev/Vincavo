@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+def endpoint = providers.gradleProperty('VINCAVO_API').orElse('https://example.invalid').get()
+android {
+    namespace 'br.com.lmx.vincavo'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'br.com.lmx.vincavo'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'API_ORIGIN', '"' + endpoint.replace('"','') + '"'
+    }
+    buildFeatures { buildConfig true }
+    sourceSets { main { assets.srcDirs = ['../../../public'] } }
+    buildTypes { release { minifyEnabled false } }
+}

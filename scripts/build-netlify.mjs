@@ -1,0 +1,14 @@
+import {cp,rm,readFile,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+await rm('dist/site',{recursive:true,force:true});
+await cp('public','dist/site',{recursive:true});
+const entry="import('/app.js');";
+let html=await readFile('dist/site/index.html','utf8');
+const pattern=/<script type="module" src="\/app\.js"><\/script>/;
+if(!pattern.test(html))throw Error('Entrada HTML não encontrada');
+html=html.replace(pattern,'<script type="module">'+entry+'</script>');
+await writeFile('dist/site/index.html',html);
+const hash=createHash('sha256').update(entry).digest('base64');
+const csp="default-src 'self'; script-src 'sha256-"+hash+"' 'strict-dynamic' 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+await writeFile('dist/site/_headers','/*\n  Content-Security-Policy: '+csp+'\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n/sw.js\n  Cache-Control: no-cache\n');
+console.log('Netlify build pronto em dist/site');

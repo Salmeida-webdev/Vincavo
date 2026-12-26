@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {LocalD1} from '../scripts/database.mjs';
+execFileSync(process.execPath,['scripts/build-worker.mjs']);
+const worker=(await import('../dist/worker/index.mjs')).default;
+test('produção exige proxy e mantém demonstração separada',async()=>{
+ const db=new LocalD1(),demo=new LocalD1();
+ for(const d of [db,demo])d.sqlite.exec(readFileSync('migrations/0001.sql','utf8'));
+ const env={DB:db,DEMO_DB:demo,SHOWCASE:'true',PROXY_SECRET:'test-secret'};
+ const call=async(path,body,cookie,secret='test-secret')=>worker.fetch(new Request('https://api.test/api/'+path,{method:body?'POST':'GET',headers:{'x-vincavo-proxy':secret,...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})}),env);
+ assert.equal((await call('demo-profiles',null,null,'wrong')).status,403);
+ let profiles=await call('demo-profiles');assert.equal(profiles.status,200);
+ assert.equal(db.sqlite.prepare('SELECT count(*) n FROM users').get().n,0);
+ assert.ok(demo.sqlite.prepare('SELECT count(*) n FROM users').get().n>=30);
+ let login=await call('login',{email:'administrador.0@demo.vincavo.local',password:'Vincavo@2026'});assert.equal(login.status,200);
+ let cookie=login.headers.get('set-cookie').split(';')[0];assert.ok(cookie.includes('d.'));
+ assert.equal((await call('bootstrap',null,cookie)).status,200);
+ assert.equal(db.sqlite.prepare('SELECT count(*) n FROM sessions').get().n,0);
+ assert.equal((await call('password',{current:'Vincavo@2026',password:'some-long-password'},cookie)).status,403);
+ db.close();demo.close();
+});
