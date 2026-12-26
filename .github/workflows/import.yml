@@ -11,8 +11,8 @@ jobs:
       - name: Extract reviewed source
         run: |
           test -f vincavo-source.zip
-          unzip -o vincavo-source.zip
-          git rm vincavo-source.zip .github/workflows/import.yml
+          unzip -o vincavo-source.zip -x ".github/*"
+          git rm vincavo-source.zip
           git add -A
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
