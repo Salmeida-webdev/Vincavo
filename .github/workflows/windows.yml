@@ -1,0 +1,41 @@
+name: Vincavo Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build web assets
+        run: node scripts/build-netlify.mjs
+      - name: Publish desktop
+        shell: pwsh
+        run: |
+          dotnet publish native/windows/Vincavo.csproj -c Release -r win-x64 --self-contained true -o native/windows/publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item dist/site native/windows/publish/wwwroot -Recurse
+      - name: Build installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force native/windows/redist
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile native/windows/redist/MicrosoftEdgeWebView2RuntimeInstallerX64.exe
+          $sig = Get-AuthenticodeSignature native/windows/redist/MicrosoftEdgeWebView2RuntimeInstallerX64.exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft') { throw 'WebView2 installer signature invalid' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" native/windows/Vincavo.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vincavo-Windows
+          path: native/windows/output/Vincavo-Setup.exe
+      - name: Publish installer release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 native/windows/output/Vincavo-Setup.exe --title 'Vincavo 1.0.0' --notes 'Instalador Windows x64 com suporte offline.'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
